@@ -1,0 +1,2491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Quoridor — Classic Strategy Board Game</title>
+  <style>
+    :root {
+      --bg: #171412;
+      --bg-elev: #221d1a;
+      --bg-elev-2: #2d2622;
+      --border: #3d332c;
+      --text: #f5efe6;
+      --text-muted: #b5a797;
+
+      --board-frame: #3a291e;
+      --board-frame-edge: #533b2b;
+      --board-groove: #241912;
+      --tile: #efe5d5;
+      --tile-hover: #f7f0e4;
+
+      --p1: #d94f3d;
+      --p1-light: #f27462;
+      --p1-dark: #9c2f22;
+      --p1-glow: rgba(217, 79, 61, 0.35);
+
+      --p2: #0f8b8d;
+      --p2-light: #2cb1b4;
+      --p2-dark: #095c5e;
+      --p2-glow: rgba(15, 139, 141, 0.35);
+
+      --wall: #c88a36;
+      --wall-light: #e2a854;
+      --wall-dark: #8c5a18;
+      --wall-valid: rgba(34, 197, 94, 0.72);
+      --wall-valid-border: #86efac;
+      --wall-invalid: rgba(239, 68, 68, 0.68);
+      --wall-invalid-border: #fca5a5;
+
+      --radius: 12px;
+      --radius-sm: 8px;
+      --shadow-lg: 0 18px 40px rgba(0, 0, 0, 0.48);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background:
+        radial-gradient(circle at 20% 0%, #2a211b 0%, transparent 45%),
+        radial-gradient(circle at 80% 100%, #1d2624 0%, transparent 45%),
+        var(--bg);
+      color: var(--text);
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      overflow-x: hidden;
+    }
+
+    button, select {
+      font: inherit;
+      color: inherit;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 680px;
+      margin: 0 auto;
+      padding: 10px 12px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-height: 100dvh;
+    }
+
+    /* Header */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 1.22rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .brand span {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .icon-btn {
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: var(--radius-sm);
+      padding: 6px 10px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: background 0.15s, border-color 0.15s, transform 0.1s;
+    }
+
+    .icon-btn:hover:not(:disabled) {
+      background: var(--bg-elev-2);
+      border-color: #5c4d42;
+    }
+
+    .icon-btn:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    .icon-btn:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+
+    /* Player HUD Cards */
+    .players-bar {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .player-card {
+      background: var(--bg-elev);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius);
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .player-card::before {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto 0;
+      height: 3px;
+      opacity: 0.45;
+      transition: opacity 0.2s;
+    }
+
+    .player-card.p1::before { background: var(--p1); }
+    .player-card.p2::before { background: var(--p2); }
+
+    .player-card.active.p1 {
+      border-color: var(--p1);
+      box-shadow: 0 0 0 2px var(--p1-glow);
+      background: #271e1b;
+    }
+
+    .player-card.active.p2 {
+      border-color: var(--p2);
+      box-shadow: 0 0 0 2px var(--p2-glow);
+      background: #1b2525;
+    }
+
+    .player-card.active::before { opacity: 1; }
+
+    .player-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .player-identity {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+
+    .pawn-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      box-shadow: inset 0 -2px 3px rgba(0,0,0,0.35), 0 1px 3px rgba(0,0,0,0.35);
+    }
+
+    .pawn-dot.p1 { background: radial-gradient(circle at 35% 30%, var(--p1-light), var(--p1) 60%, var(--p1-dark)); }
+    .pawn-dot.p2 { background: radial-gradient(circle at 35% 30%, var(--p2-light), var(--p2) 60%, var(--p2-dark)); }
+
+    .player-name {
+      font-weight: 700;
+      font-size: 0.86rem;
+      white-space: nowrap;
+    }
+
+    .turn-pill {
+      font-size: 0.62rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 2px 6px;
+      border-radius: 999px;
+      display: none;
+    }
+
+    .player-card.active .turn-pill { display: inline-block; }
+    .player-card.active.p1 .turn-pill { background: var(--p1-glow); color: #ffb4a9; }
+    .player-card.active.p2 .turn-pill { background: var(--p2-glow); color: #8be9ea; }
+
+    .player-stats {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.76rem;
+    }
+
+    .wall-meter {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-weight: 600;
+    }
+
+    .wall-icon {
+      display: inline-block;
+      width: 14px;
+      height: 5px;
+      border-radius: 2px;
+      background: linear-gradient(180deg, var(--wall-light), var(--wall-dark));
+    }
+
+    .path-badge {
+      color: var(--text-muted);
+      font-size: 0.72rem;
+      white-space: nowrap;
+    }
+
+    .mini-select {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 6px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .bot-note {
+      font-size: 0.67rem;
+      color: var(--text-muted);
+      line-height: 1.25;
+      min-height: 1.25em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Status Line */
+    .status-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 7px 10px;
+      font-size: 0.8rem;
+      min-height: 36px;
+    }
+
+    .status-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .thinking-spinner {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      border: 2px solid rgba(255,255,255,0.2);
+      border-top-color: var(--wall-light);
+      animation: spin 0.7s linear infinite;
+      display: none;
+      flex-shrink: 0;
+    }
+
+    .thinking-spinner.visible {
+      display: inline-block;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .status-text {
+      color: var(--text);
+      font-weight: 500;
+      line-height: 1.25;
+    }
+
+    .status-text.error {
+      color: #fca5a5;
+    }
+
+    .status-meta {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    /* Board Container */
+    .board-stage {
+      width: 100%;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .board-frame {
+      width: min(100%, 476px, 55dvh);
+      aspect-ratio: 1 / 1;
+      background: linear-gradient(145deg, var(--board-frame-edge), var(--board-frame));
+      border-radius: 16px;
+      padding: 12px;
+      box-shadow: var(--shadow-lg), inset 0 1px 0 rgba(255,255,255,0.12);
+      position: relative;
+      touch-action: manipulation;
+      user-select: none;
+    }
+
+    .goal-strip {
+      position: absolute;
+      left: 16px;
+      right: 16px;
+      height: 4px;
+      border-radius: 999px;
+      opacity: 0.85;
+      pointer-events: none;
+    }
+
+    .goal-strip.top {
+      top: 5px;
+      background: linear-gradient(90deg, transparent, var(--p1), transparent);
+    }
+
+    .goal-strip.bottom {
+      bottom: 5px;
+      background: linear-gradient(90deg, transparent, var(--p2), transparent);
+    }
+
+    .board-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      background: var(--board-groove);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    .layer {
+      position: absolute;
+      inset: 0;
+    }
+
+    /* Tiles */
+    .tile {
+      position: absolute;
+      border: 0;
+      padding: 0;
+      margin: 0;
+      background: var(--tile);
+      border-radius: 5px;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.7), inset 0 -2px 0 rgba(0,0,0,0.08);
+      cursor: default;
+      transition: background 0.12s, transform 0.1s;
+    }
+
+    .tile.goal-p1 {
+      background: linear-gradient(180deg, #f3dad4 0%, var(--tile) 42%);
+    }
+
+    .tile.goal-p2 {
+      background: linear-gradient(0deg, #cde7e7 0%, var(--tile) 42%);
+    }
+
+    .tile.legal-move {
+      cursor: pointer;
+    }
+
+    .tile.legal-move::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 34%;
+      height: 34%;
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      transition: transform 0.14s, opacity 0.14s;
+      animation: pulse-dot 1.4s ease-in-out infinite;
+    }
+
+    .board-inner.turn-p1 .tile.legal-move::after {
+      background: rgba(217, 79, 61, 0.55);
+      box-shadow: 0 0 0 3px rgba(217, 79, 61, 0.22);
+    }
+
+    .board-inner.turn-p2 .tile.legal-move::after {
+      background: rgba(15, 139, 141, 0.55);
+      box-shadow: 0 0 0 3px rgba(15, 139, 141, 0.22);
+    }
+
+    .tile.legal-move:hover {
+      background: var(--tile-hover);
+    }
+
+    .tile.legal-move:hover::after {
+      transform: translate(-50%, -50%) scale(1.28);
+      animation: none;
+    }
+
+    .tile.last-from::before {
+      content: "";
+      position: absolute;
+      inset: 14%;
+      border: 2px dashed rgba(60, 45, 35, 0.3);
+      border-radius: 4px;
+      pointer-events: none;
+    }
+
+    @keyframes pulse-dot {
+      0%, 100% { transform: translate(-50%, -50%) scale(1); opacity: 0.85; }
+      50% { transform: translate(-50%, -50%) scale(1.18); opacity: 1; }
+    }
+
+    /* Pawns */
+    .pawns-layer {
+      pointer-events: none;
+      z-index: 4;
+    }
+
+    .pawn {
+      position: absolute;
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      transition: left 0.2s cubic-bezier(0.22, 1, 0.36, 1), top 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      color: rgba(255, 255, 255, 0.92);
+      font-size: clamp(0.65rem, 2.2vw, 0.9rem);
+      text-shadow: 0 1px 2px rgba(0,0,0,0.4);
+    }
+
+    .pawn.p1 {
+      background: radial-gradient(circle at 32% 28%, var(--p1-light), var(--p1) 58%, var(--p1-dark));
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.42), inset 0 2px 3px rgba(255, 255, 255, 0.35);
+      border: 2px solid #ffd5ce;
+    }
+
+    .pawn.p2 {
+      background: radial-gradient(circle at 32% 28%, var(--p2-light), var(--p2) 58%, var(--p2-dark));
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.42), inset 0 2px 3px rgba(255, 255, 255, 0.35);
+      border: 2px solid #b8f2f2;
+    }
+
+    .pawn.active-pawn {
+      box-shadow: 0 0 0 3px rgba(255,255,255,0.65), 0 6px 14px rgba(0,0,0,0.5);
+    }
+
+    /* Placed Walls */
+    .walls-layer {
+      pointer-events: none;
+      z-index: 3;
+    }
+
+    .wall-piece {
+      position: absolute;
+      border-radius: 999px;
+      background: linear-gradient(180deg, var(--wall-light), var(--wall) 55%, var(--wall-dark));
+      box-shadow: 0 2px 6px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.45);
+      border: 1px solid #6e450f;
+    }
+
+    .wall-piece.vertical {
+      background: linear-gradient(90deg, var(--wall-light), var(--wall) 55%, var(--wall-dark));
+    }
+
+    .wall-piece.last-wall {
+      box-shadow: 0 0 0 2px #fef08a, 0 2px 8px rgba(0,0,0,0.6);
+    }
+
+    .wall-piece.preview {
+      z-index: 5;
+      pointer-events: none;
+      border-width: 1.5px;
+      border-style: dashed;
+      animation: preview-glow 0.9s ease-in-out infinite alternate;
+    }
+
+    .wall-piece.preview.valid {
+      background: var(--wall-valid);
+      border-color: var(--wall-valid-border);
+      box-shadow: 0 0 10px rgba(34, 197, 94, 0.65);
+    }
+
+    .wall-piece.preview.invalid {
+      background: var(--wall-invalid);
+      border-color: var(--wall-invalid-border);
+      box-shadow: 0 0 10px rgba(239, 68, 68, 0.65);
+    }
+
+    @keyframes preview-glow {
+      from { opacity: 0.78; }
+      to { opacity: 1; }
+    }
+
+    /* Groove Hit Targets */
+    .hit-layer {
+      z-index: 6;
+      pointer-events: none;
+    }
+
+    .hit-layer.active {
+      pointer-events: auto;
+    }
+
+    .wall-hotspot {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      background: transparent;
+      border: 0;
+      padding: 0;
+      margin: 0;
+      cursor: pointer;
+    }
+
+    /* Mode & Controls Bar */
+    .controls-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .mode-group {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 5px;
+    }
+
+    .mode-btn {
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      border-radius: var(--radius-sm);
+      padding: 9px 6px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: background 0.15s, color 0.15s, border-color 0.15s;
+      min-height: 42px;
+    }
+
+    .mode-btn:hover:not(:disabled) {
+      color: var(--text);
+      background: rgba(255,255,255,0.04);
+    }
+
+    .mode-btn.selected {
+      background: var(--bg-elev-2);
+      color: var(--text);
+      border-color: #6b5848;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.08);
+    }
+
+    .mode-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .mode-glyph {
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    .glyph-pawn {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    .glyph-h {
+      width: 18px;
+      height: 5px;
+      border-radius: 2px;
+      background: var(--wall-light);
+    }
+
+    .glyph-v {
+      width: 5px;
+      height: 18px;
+      border-radius: 2px;
+      background: var(--wall-light);
+    }
+
+    /* Confirm bar for mobile wall preview */
+    .confirm-bar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--bg-elev-2);
+      border: 1px solid #6b5848;
+      border-radius: var(--radius-sm);
+      padding: 7px 10px;
+      font-size: 0.8rem;
+    }
+
+    .confirm-bar.visible {
+      display: flex;
+    }
+
+    .confirm-actions {
+      display: flex;
+      gap: 6px;
+    }
+
+    .btn-primary {
+      background: linear-gradient(180deg, var(--wall-light), var(--wall));
+      color: #1f1408;
+      border: 0;
+      border-radius: 7px;
+      padding: 7px 14px;
+      font-weight: 800;
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .btn-secondary {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 7px 12px;
+      font-weight: 600;
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
+
+    .utility-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .utility-buttons {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .meta-hint {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+    }
+
+    /* Modals / Overlays */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(12, 9, 7, 0.74);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+
+    .overlay.visible {
+      display: flex;
+    }
+
+    .modal {
+      width: min(100%, 400px);
+      background: var(--bg-elev);
+      border: 1.5px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: var(--shadow-lg);
+      text-align: center;
+    }
+
+    .modal h2 {
+      margin: 0 0 8px;
+      font-size: 1.32rem;
+    }
+
+    .modal p {
+      margin: 0 0 14px;
+      font-size: 0.86rem;
+      color: var(--text-muted);
+      line-height: 1.45;
+    }
+
+    .modal ul {
+      text-align: left;
+      padding-left: 18px;
+      margin: 0 0 14px;
+      font-size: 0.82rem;
+      color: var(--text);
+      line-height: 1.48;
+    }
+
+    .modal li {
+      margin-bottom: 6px;
+    }
+
+    .win-badge {
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      margin: 0 auto 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.4rem;
+      font-weight: 800;
+      color: #fff;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.4);
+    }
+
+    .win-badge.p1 { background: radial-gradient(circle at 35% 30%, var(--p1-light), var(--p1-dark)); }
+    .win-badge.p2 { background: radial-gradient(circle at 35% 30%, var(--p2-light), var(--p2-dark)); }
+
+    .win-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-bottom: 16px;
+    }
+
+    .stat-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 4px;
+    }
+
+    .stat-val {
+      font-size: 1.05rem;
+      font-weight: 800;
+    }
+
+    .stat-lbl {
+      font-size: 0.66rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 8px;
+      justify-content: center;
+    }
+
+    @media (max-width: 420px) {
+      .app {
+        padding: 8px 8px 20px;
+        gap: 7px;
+      }
+      .board-frame {
+        padding: 10px;
+        border-radius: 13px;
+      }
+      .brand h1 {
+        font-size: 1.08rem;
+      }
+      .brand span {
+        display: none;
+      }
+      .mode-btn {
+        font-size: 0.76rem;
+        padding: 9px 4px;
+      }
+      .player-name {
+        font-size: 0.8rem;
+      }
+      .bot-note {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <div class="brand">
+        <h1>Quoridor</h1>
+        <span>9×9 Strategy</span>
+      </div>
+      <div class="top-actions">
+        <button id="rulesBtn" class="icon-btn" type="button">Rules &amp; AIs</button>
+        <button id="muteBtn" class="icon-btn" type="button" aria-label="Toggle sound">Sound On</button>
+      </div>
+    </header>
+
+    <section class="players-bar" aria-label="Players">
+      <div id="cardP1" class="player-card p1 active">
+        <div class="player-head">
+          <div class="player-identity">
+            <span class="pawn-dot p1"></span>
+            <span id="nameP1" class="player-name">Player 1</span>
+          </div>
+          <span class="turn-pill">Turn</span>
+        </div>
+        <div class="player-stats">
+          <span class="wall-meter"><span class="wall-icon"></span><span id="wallsP1">10</span> walls</span>
+          <span class="path-badge">Goal ↑ · <strong id="distP1">8</strong></span>
+        </div>
+        <select id="typeP1" class="mini-select" aria-label="Player 1 controller">
+          <option value="human" selected>Human</option>
+          <option value="sam">AI-Sam (Casual)</option>
+          <option value="paul">AI-Paul (Tactician)</option>
+          <option value="lisa">AI-Lisa (Master)</option>
+        </select>
+        <div id="noteP1" class="bot-note">You control this pawn.</div>
+      </div>
+
+      <div id="cardP2" class="player-card p2">
+        <div class="player-head">
+          <div class="player-identity">
+            <span class="pawn-dot p2"></span>
+            <span id="nameP2" class="player-name">AI-Paul</span>
+          </div>
+          <span class="turn-pill">Turn</span>
+        </div>
+        <div class="player-stats">
+          <span class="wall-meter"><span class="wall-icon"></span><span id="wallsP2">10</span> walls</span>
+          <span class="path-badge">Goal ↓ · <strong id="distP2">8</strong></span>
+        </div>
+        <select id="typeP2" class="mini-select" aria-label="Player 2 controller">
+          <option value="human">Human</option>
+          <option value="sam">AI-Sam (Casual)</option>
+          <option value="paul" selected>AI-Paul (Tactician)</option>
+          <option value="lisa">AI-Lisa (Master)</option>
+        </select>
+        <div id="noteP2" class="bot-note">Balanced alpha-beta tactician.</div>
+      </div>
+    </section>
+
+    <section class="status-bar" aria-live="polite">
+      <div class="status-left">
+        <span id="thinkingSpinner" class="thinking-spinner" aria-hidden="true"></span>
+        <div id="statusText" class="status-text">Player 1's turn — move pawn or place a wall.</div>
+      </div>
+      <span id="aiTelemetry" class="status-meta"></span>
+    </section>
+
+    <section class="board-stage">
+      <div class="board-frame">
+        <div class="goal-strip top" aria-hidden="true"></div>
+        <div class="goal-strip bottom" aria-hidden="true"></div>
+        <div id="boardInner" class="board-inner turn-p1" role="application" aria-label="Quoridor 9 by 9 board">
+          <div id="tilesLayer" class="layer tiles-layer"></div>
+          <div id="wallsLayer" class="layer walls-layer"></div>
+          <div id="pawnsLayer" class="layer pawns-layer"></div>
+          <div id="hitLayer" class="layer hit-layer"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="controls-panel">
+      <div class="mode-group" role="group" aria-label="Action mode">
+        <button id="modeMove" class="mode-btn selected" type="button" data-mode="move">
+          <span class="mode-glyph glyph-pawn"></span> Move
+        </button>
+        <button id="modeWallH" class="mode-btn" type="button" data-mode="H">
+          <span class="mode-glyph glyph-h"></span> H-Wall
+        </button>
+        <button id="modeWallV" class="mode-btn" type="button" data-mode="V">
+          <span class="mode-glyph glyph-v"></span> V-Wall
+        </button>
+      </div>
+
+      <div id="confirmBar" class="confirm-bar">
+        <span id="confirmMsg">Tap again or confirm to place wall.</span>
+        <div class="confirm-actions">
+          <button id="cancelWallBtn" class="btn-secondary" type="button">Cancel</button>
+          <button id="confirmWallBtn" class="btn-primary" type="button">Place</button>
+        </div>
+      </div>
+
+      <div class="utility-row">
+        <div class="utility-buttons">
+          <button id="undoBtn" class="icon-btn" type="button" disabled>Undo</button>
+          <button id="restartBtn" class="icon-btn" type="button">Restart</button>
+          <button id="pauseAiBtn" class="icon-btn" type="button" style="display:none;">Pause AI</button>
+        </div>
+        <span id="turnCounter" class="meta-hint">Turn 1 · M/H/V keys</span>
+      </div>
+    </section>
+  </main>
+
+  <!-- Rules & AI Modal -->
+  <div id="rulesOverlay" class="overlay" role="dialog" aria-modal="true" aria-labelledby="rulesTitle">
+    <div class="modal">
+      <h2 id="rulesTitle">Rules &amp; AI Opponents</h2>
+      <ul>
+        <li><strong>Goal:</strong> Player 1 (red) races from bottom to top; Player 2 (teal) races from top to bottom.</li>
+        <li><strong>Turns:</strong> Move 1 square orthogonally (jumping straight over an adjacent opponent, or sidestepping diagonally if blocked) <em>or</em> place one 2-unit wall (10 each). Walls cannot cross, overlap, or completely block either player's path.</li>
+        <li><strong>AI-Sam (Casual):</strong> Friendly runner that advances quickly and uses occasional walls.</li>
+        <li><strong>AI-Paul (Tactician):</strong> Iterative-deepening alpha-beta bot with smart wall conservation, edge-anchored detours, and solid race math.</li>
+        <li><strong>AI-Lisa (Master):</strong> Deeper alpha-beta strategist with transposition caching, edge/corridor pressure, jump awareness, and counter-wall traps.</li>
+      </ul>
+      <div class="modal-actions">
+        <button id="closeRulesBtn" class="btn-primary" type="button">Got it</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Win Overlay -->
+  <div id="winOverlay" class="overlay" role="dialog" aria-modal="true" aria-labelledby="winTitle">
+    <div class="modal">
+      <div id="winBadge" class="win-badge p1">1</div>
+      <h2 id="winTitle">Player 1 Wins!</h2>
+      <p id="winSubtitle">Reached the opposite baseline first.</p>
+      <div class="win-stats">
+        <div class="stat-box">
+          <div id="statTurns" class="stat-val">0</div>
+          <div class="stat-lbl">Turns</div>
+        </div>
+        <div class="stat-box">
+          <div id="statW1" class="stat-val">0</div>
+          <div class="stat-lbl">P1 Walls</div>
+        </div>
+        <div class="stat-box">
+          <div id="statW2" class="stat-val">0</div>
+          <div class="stat-lbl">P2 Walls</div>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button id="reviewBoardBtn" class="btn-secondary" type="button">Review Board</button>
+        <button id="playAgainBtn" class="btn-primary" type="button">Play Again</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      /* ================================================================
+         1. PURE QUORIDOR RULES ENGINE (Deterministic, Testable, Fast)
+         ================================================================ */
+      const SIZE = 9;
+      const WALL_GRID = 8;
+      const INITIAL_WALLS = 10;
+
+      const GROOVE_PCT = 2.6;
+      const TILE_PCT = (100 - GROOVE_PCT * WALL_GRID) / SIZE;
+      const STEP_PCT = TILE_PCT + GROOVE_PCT;
+
+      const BOT_PROFILES = {
+        human: {
+          label: "Human",
+          note: "You control this pawn."
+        },
+        sam: {
+          label: "AI-Sam",
+          note: "Casual runner · forgiving, light wall use."
+        },
+        paul: {
+          label: "AI-Paul",
+          note: "Tactician · alpha-beta, saves walls for big detours."
+        },
+        lisa: {
+          label: "AI-Lisa",
+          note: "Master · deep search, edge traps & counter-walls."
+        }
+      };
+
+      function createInitialState() {
+        return {
+          pawns: [
+            { r: 8, c: 4 }, // Player 0 (UI: Player 1, goal row 0)
+            { r: 0, c: 4 }  // Player 1 (UI: Player 2, goal row 8)
+          ],
+          wallsLeft: [INITIAL_WALLS, INITIAL_WALLS],
+          hWalls: new Uint8Array(WALL_GRID * WALL_GRID),
+          vWalls: new Uint8Array(WALL_GRID * WALL_GRID),
+          turn: 0,
+          ply: 0,
+          winner: null,
+          lastAction: null
+        };
+      }
+
+      function cloneState(state) {
+        return {
+          pawns: [
+            { r: state.pawns[0].r, c: state.pawns[0].c },
+            { r: state.pawns[1].r, c: state.pawns[1].c }
+          ],
+          wallsLeft: [state.wallsLeft[0], state.wallsLeft[1]],
+          hWalls: state.hWalls.slice(),
+          vWalls: state.vWalls.slice(),
+          turn: state.turn,
+          ply: state.ply,
+          winner: state.winner,
+          lastAction: state.lastAction ? { ...state.lastAction } : null
+        };
+      }
+
+      function goalRowOf(player) {
+        return player === 0 ? 0 : 8;
+      }
+
+      function stateHash(state) {
+        let h = state.turn + "|" +
+          state.pawns[0].r + state.pawns[0].c +
+          state.pawns[1].r + state.pawns[1].c + "|" +
+          state.wallsLeft[0] + "," + state.wallsLeft[1] + "|";
+        for (let i = 0; i < 64; i++) {
+          if (state.hWalls[i]) h += "H" + i;
+          if (state.vWalls[i]) h += "V" + i;
+        }
+        return h;
+      }
+
+      function isBlocked(state, r1, c1, r2, c2) {
+        if (r2 < 0 || r2 >= SIZE || c2 < 0 || c2 >= SIZE) return true;
+        if (r1 === r2) {
+          const c = c1 < c2 ? c1 : c2;
+          if (r1 > 0 && state.vWalls[(r1 - 1) * WALL_GRID + c]) return true;
+          if (r1 < WALL_GRID && state.vWalls[r1 * WALL_GRID + c]) return true;
+          return false;
+        } else {
+          const r = r1 < r2 ? r1 : r2;
+          if (c1 > 0 && state.hWalls[r * WALL_GRID + (c1 - 1)]) return true;
+          if (c1 < WALL_GRID && state.hWalls[r * WALL_GRID + c1]) return true;
+          return false;
+        }
+      }
+
+      // Reusable BFS buffers for fast search
+      const _queue = new Uint8Array(SIZE * SIZE);
+      const _dist = new Int16Array(SIZE * SIZE);
+
+      function shortestDistance(state, player) {
+        const start = state.pawns[player];
+        const targetRow = goalRowOf(player);
+        if (start.r === targetRow) return 0;
+
+        _dist.fill(-1);
+        const startIdx = start.r * SIZE + start.c;
+        _dist[startIdx] = 0;
+        let head = 0;
+        let tail = 0;
+        _queue[tail++] = startIdx;
+
+        while (head < tail) {
+          const idx = _queue[head++];
+          const r = (idx / SIZE) | 0;
+          const c = idx - r * SIZE;
+          const nextD = _dist[idx] + 1;
+
+          if (r > 0 && !isBlocked(state, r, c, r - 1, c)) {
+            const ni = idx - SIZE;
+            if (_dist[ni] === -1) {
+              if (r - 1 === targetRow) return nextD;
+              _dist[ni] = nextD;
+              _queue[tail++] = ni;
+            }
+          }
+          if (r < 8 && !isBlocked(state, r, c, r + 1, c)) {
+            const ni = idx + SIZE;
+            if (_dist[ni] === -1) {
+              if (r + 1 === targetRow) return nextD;
+              _dist[ni] = nextD;
+              _queue[tail++] = ni;
+            }
+          }
+          if (c > 0 && !isBlocked(state, r, c, r, c - 1)) {
+            const ni = idx - 1;
+            if (_dist[ni] === -1) {
+              _dist[ni] = nextD;
+              _queue[tail++] = ni;
+            }
+          }
+          if (c < 8 && !isBlocked(state, r, c, r, c + 1)) {
+            const ni = idx + 1;
+            if (_dist[ni] === -1) {
+              _dist[ni] = nextD;
+              _queue[tail++] = ni;
+            }
+          }
+        }
+        return Infinity;
+      }
+
+      // Compute full shortest-path info: distance + next-step edges for pruning
+      function getShortestPathData(state, player) {
+        const start = state.pawns[player];
+        const targetRow = goalRowOf(player);
+        if (start.r === targetRow) return { dist: 0, edges: [], nextStep: null };
+
+        const dist = new Int16Array(SIZE * SIZE);
+        const parent = new Int16Array(SIZE * SIZE);
+        dist.fill(-1);
+        parent.fill(-1);
+        const q = new Uint8Array(SIZE * SIZE);
+        const startIdx = start.r * SIZE + start.c;
+        dist[startIdx] = 0;
+        let head = 0;
+        let tail = 0;
+        q[tail++] = startIdx;
+        let goalIdx = -1;
+
+        const dirs = player === 0
+          ? [[-1, 0], [0, -1], [0, 1], [1, 0]]
+          : [[1, 0], [0, -1], [0, 1], [-1, 0]];
+
+        while (head < tail) {
+          const idx = q[head++];
+          const r = (idx / SIZE) | 0;
+          const c = idx - r * SIZE;
+          if (r === targetRow) {
+            goalIdx = idx;
+            break;
+          }
+          for (let i = 0; i < 4; i++) {
+            const nr = r + dirs[i][0];
+            const nc = c + dirs[i][1];
+            if (nr < 0 || nr >= SIZE || nc < 0 || nc >= SIZE) continue;
+            if (isBlocked(state, r, c, nr, nc)) continue;
+            const ni = nr * SIZE + nc;
+            if (dist[ni] === -1) {
+              dist[ni] = dist[idx] + 1;
+              parent[ni] = idx;
+              q[tail++] = ni;
+            }
+          }
+        }
+        if (goalIdx === -1) return { dist: Infinity, edges: [], nextStep: null };
+        const edges = [];
+        let cur = goalIdx;
+        let firstStepIdx = cur;
+        while (parent[cur] !== -1) {
+          const p = parent[cur];
+          firstStepIdx = cur;
+          edges.push([(p / SIZE) | 0, p % SIZE, (cur / SIZE) | 0, cur % SIZE]);
+          cur = p;
+        }
+        return {
+          dist: dist[goalIdx],
+          edges,
+          nextStep: { r: (firstStepIdx / SIZE) | 0, c: firstStepIdx % SIZE }
+        };
+      }
+
+      // Count legal exits (mobility) around a pawn
+      function pawnMobility(state, r, c) {
+        let count = 0;
+        if (r > 0 && !isBlocked(state, r, c, r - 1, c)) count++;
+        if (r < 8 && !isBlocked(state, r, c, r + 1, c)) count++;
+        if (c > 0 && !isBlocked(state, r, c, r, c - 1)) count++;
+        if (c < 8 && !isBlocked(state, r, c, r, c + 1)) count++;
+        return count;
+      }
+
+      function getLegalPawnMoves(state, player) {
+        const me = state.pawns[player];
+        const opp = state.pawns[1 - player];
+        const moves = [];
+        const seen = new Set();
+        const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+
+        function pushMove(r, c) {
+          const key = r * SIZE + c;
+          if (!seen.has(key)) {
+            seen.add(key);
+            moves.push({ r, c });
+          }
+        }
+
+        for (let i = 0; i < 4; i++) {
+          const dr = dirs[i][0];
+          const dc = dirs[i][1];
+          const nr = me.r + dr;
+          const nc = me.c + dc;
+          if (nr < 0 || nr >= SIZE || nc < 0 || nc >= SIZE) continue;
+          if (isBlocked(state, me.r, me.c, nr, nc)) continue;
+
+          if (nr === opp.r && nc === opp.c) {
+            const jr = nr + dr;
+            const jc = nc + dc;
+            if (jr >= 0 && jr < SIZE && jc >= 0 && jc < SIZE && !isBlocked(state, nr, nc, jr, jc)) {
+              pushMove(jr, jc);
+            } else {
+              const sideDirs = dr !== 0 ? [[0, -1], [0, 1]] : [[-1, 0], [1, 0]];
+              for (let j = 0; j < 2; j++) {
+                const sr = nr + sideDirs[j][0];
+                const sc = nc + sideDirs[j][1];
+                if (sr >= 0 && sr < SIZE && sc >= 0 && sc < SIZE && !isBlocked(state, nr, nc, sr, sc)) {
+                  pushMove(sr, sc);
+                }
+              }
+            }
+          } else {
+            pushMove(nr, nc);
+          }
+        }
+        return moves;
+      }
+
+      function checkWallGeometry(state, orientation, r, c) {
+        if (r < 0 || r >= WALL_GRID || c < 0 || c >= WALL_GRID) {
+          return { ok: false, reason: "Wall is out of bounds." };
+        }
+        const idx = r * WALL_GRID + c;
+        if (orientation === "H") {
+          if (state.hWalls[idx]) return { ok: false, reason: "Wall already placed here." };
+          if (state.vWalls[idx]) return { ok: false, reason: "Cannot cross an existing wall." };
+          if (c > 0 && state.hWalls[idx - 1]) return { ok: false, reason: "Overlaps an existing wall." };
+          if (c < WALL_GRID - 1 && state.hWalls[idx + 1]) return { ok: false, reason: "Overlaps an existing wall." };
+        } else if (orientation === "V") {
+          if (state.vWalls[idx]) return { ok: false, reason: "Wall already placed here." };
+          if (state.hWalls[idx]) return { ok: false, reason: "Cannot cross an existing wall." };
+          if (r > 0 && state.vWalls[idx - WALL_GRID]) return { ok: false, reason: "Overlaps an existing wall." };
+          if (r < WALL_GRID - 1 && state.vWalls[idx + WALL_GRID]) return { ok: false, reason: "Overlaps an existing wall." };
+        } else {
+          return { ok: false, reason: "Invalid wall orientation." };
+        }
+        return { ok: true, reason: "" };
+      }
+
+      function validateWall(state, player, orientation, r, c) {
+        if (state.winner !== null) return { ok: false, reason: "Game is over." };
+        if (state.wallsLeft[player] <= 0) return { ok: false, reason: "No walls remaining." };
+        const geom = checkWallGeometry(state, orientation, r, c);
+        if (!geom.ok) return geom;
+
+        const idx = r * WALL_GRID + c;
+        const arr = orientation === "H" ? state.hWalls : state.vWalls;
+        arr[idx] = 1;
+        const d0 = shortestDistance(state, 0);
+        const d1 = shortestDistance(state, 1);
+        arr[idx] = 0;
+
+        if (!isFinite(d0) || !isFinite(d1)) {
+          return { ok: false, reason: "Illegal: blocks a player's path to the goal." };
+        }
+        return { ok: true, reason: "", d0, d1 };
+      }
+
+      function applyMove(state, action) {
+        const next = cloneState(state);
+        const p = next.turn;
+        if (action.type === "move") {
+          const from = { r: next.pawns[p].r, c: next.pawns[p].c };
+          next.pawns[p] = { r: action.r, c: action.c };
+          next.lastAction = { type: "move", player: p, from, to: { r: action.r, c: action.c } };
+          if (action.r === goalRowOf(p)) next.winner = p;
+        } else if (action.type === "wall") {
+          const idx = action.r * WALL_GRID + action.c;
+          if (action.orientation === "H") next.hWalls[idx] = 1;
+          else next.vWalls[idx] = 1;
+          next.wallsLeft[p] -= 1;
+          next.lastAction = { type: "wall", player: p, orientation: action.orientation, r: action.r, c: action.c };
+        }
+        next.ply += 1;
+        if (next.winner === null) next.turn = 1 - p;
+        return next;
+      }
+
+      // Fast in-place make/unmake for alpha-beta tree search (zero object allocations!)
+      function makeMoveInPlace(state, action) {
+        const p = state.turn;
+        if (action.type === "move") {
+          const prevR = state.pawns[p].r;
+          const prevC = state.pawns[p].c;
+          state.pawns[p].r = action.r;
+          state.pawns[p].c = action.c;
+          const prevWinner = state.winner;
+          if (action.r === goalRowOf(p)) state.winner = p;
+          else state.turn = 1 - p;
+          state.ply += 1;
+          return { type: "move", p, prevR, prevC, prevWinner };
+        } else {
+          const idx = action.r * WALL_GRID + action.c;
+          if (action.orientation === "H") state.hWalls[idx] = 1;
+          else state.vWalls[idx] = 1;
+          state.wallsLeft[p] -= 1;
+          state.turn = 1 - p;
+          state.ply += 1;
+          return { type: "wall", p, orientation: action.orientation, idx };
+        }
+      }
+
+      function undoMoveInPlace(state, undo) {
+        state.ply -= 1;
+        state.turn = undo.p;
+        if (undo.type === "move") {
+          state.pawns[undo.p].r = undo.prevR;
+          state.pawns[undo.p].c = undo.prevC;
+          state.winner = undo.prevWinner;
+        } else {
+          if (undo.orientation === "H") state.hWalls[undo.idx] = 0;
+          else state.vWalls[undo.idx] = 0;
+          state.wallsLeft[undo.p] += 1;
+        }
+      }
+
+      /* ================================================================
+         2. UPGRADED TACTICAL AI ENGINE (AI-Sam, AI-Paul, AI-Lisa)
+         Based on competitive Quoridor heuristics:
+         - Dynamic wall conservation (avoid wasteful +1 opening walls!)
+         - Edge-anchored & existing-wall barrier synergy
+         - Corridor / mobility & edge-pressure evaluation
+         - Jump / tempo awareness
+         - Iterative-deepening negamax alpha-beta + transposition cache
+         ================================================================ */
+      function wallTouchesAnchor(state, orientation, r, c) {
+        if (orientation === "H") {
+          if (c === 0 || c === WALL_GRID - 1) return true;
+          if (c > 1 && state.hWalls[r * WALL_GRID + (c - 2)]) return true;
+          if (c < WALL_GRID - 2 && state.hWalls[r * WALL_GRID + (c + 2)]) return true;
+          // Perpendicular T-junctions
+          const checks = [
+            [r, c - 1], [r - 1, c - 1],
+            [r, c + 1], [r - 1, c + 1],
+            [r - 1, c], [r + 1, c]
+          ];
+          for (let i = 0; i < checks.length; i++) {
+            const [vr, vc] = checks[i];
+            if (vr >= 0 && vr < WALL_GRID && vc >= 0 && vc < WALL_GRID && state.vWalls[vr * WALL_GRID + vc]) {
+              return true;
+            }
+          }
+        } else {
+          if (r === 0 || r === WALL_GRID - 1) return true;
+          if (r > 1 && state.vWalls[(r - 2) * WALL_GRID + c]) return true;
+          if (r < WALL_GRID - 2 && state.vWalls[(r + 2) * WALL_GRID + c]) return true;
+          const checks = [
+            [r - 1, c], [r - 1, c - 1],
+            [r + 1, c], [r + 1, c - 1],
+            [r, c - 1], [r, c + 1]
+          ];
+          for (let i = 0; i < checks.length; i++) {
+            const [hr, hc] = checks[i];
+            if (hr >= 0 && hr < WALL_GRID && hc >= 0 && hc < WALL_GRID && state.hWalls[hr * WALL_GRID + hc]) {
+              return true;
+            }
+          }
+        }
+        return false;
+      }
+
+      // Dynamic marginal value of holding one wall (in pawn-move equivalents)
+      function wallReserveValue(myWalls, oppWalls, myDist, oppDist) {
+        // Early/mid game: a wall is worth ~1.9–2.3 moves, so never dump it for a tiny +1 detour
+        // Late race when opponent is close to winning: convert walls aggressively!
+        let val = 1.95;
+        if (oppDist <= 2) val = 1.05;
+        else if (oppDist <= 3) val = 1.35;
+        else if (myDist <= 2 && myDist < oppDist) val = 1.25;
+        // Diminishing returns if you already hold far more walls than opponent
+        const lead = myWalls - oppWalls;
+        if (lead >= 4) val -= 0.25;
+        else if (lead <= -3) val += 0.2;
+        return val;
+      }
+
+      function evalForPlayer(state, perspective, profile) {
+        if (state.winner === perspective) return 10000 - state.ply;
+        if (state.winner === 1 - perspective) return -10000 + state.ply;
+
+        const opp = 1 - perspective;
+        const myDist = shortestDistance(state, perspective);
+        const oppDist = shortestDistance(state, opp);
+        const myWalls = state.wallsLeft[perspective];
+        const oppWalls = state.wallsLeft[opp];
+
+        // Tempo matters massively in close races
+        const tempo = state.turn === perspective ? 0.58 : -0.58;
+        const raceDiff = (oppDist - myDist) * 1.0 + tempo;
+
+        // Progressive wall conservation
+        const wValMe = wallReserveValue(myWalls, oppWalls, myDist, oppDist);
+        const wValOpp = wallReserveValue(oppWalls, myWalls, oppDist, myDist);
+        // Smooth concave wall value so first few walls are cherished most
+        const myWallScore = myWalls > 0 ? myWalls * wValMe - Math.max(0, myWalls - 5) * 0.12 : 0;
+        const oppWallScore = oppWalls > 0 ? oppWalls * wValOpp - Math.max(0, oppWalls - 5) * 0.12 : 0;
+
+        let score = raceDiff * 10 + (myWallScore - oppWallScore) * 10;
+
+        // Central control in opening / early midgame (avoid getting pinned on edges!)
+        const myColDist = Math.abs(state.pawns[perspective].c - 4);
+        const oppColDist = Math.abs(state.pawns[opp].c - 4);
+        const edgeFactor = profile === "lisa" ? 0.85 : 0.45;
+        if (oppWalls > 0) score -= myColDist * edgeFactor;
+        if (myWalls > 0) score += oppColDist * (edgeFactor * 1.15);
+
+        // AI-Lisa positional refinements: mobility & edge-trap awareness
+        if (profile === "lisa") {
+          const myMob = pawnMobility(state, state.pawns[perspective].r, state.pawns[perspective].c);
+          const oppMob = pawnMobility(state, state.pawns[opp].r, state.pawns[opp].c);
+          score += (myMob - oppMob) * 0.65;
+
+          // Bonus when opponent is near the side wall (walls bite harder there!)
+          const oppOnEdge = state.pawns[opp].c <= 1 || state.pawns[opp].c >= 7 ? 1 : 0;
+          const meOnEdge = state.pawns[perspective].c <= 1 || state.pawns[perspective].c >= 7 ? 1 : 0;
+          if (myWalls > 0) score += oppOnEdge * 1.2;
+          if (oppWalls > 0) score -= meOnEdge * 1.1;
+
+          // Immediate jump-threat check: if adjacent pawns, favor player with open jump forward
+          const dr = Math.abs(state.pawns[perspective].r - state.pawns[opp].r);
+          const dc = Math.abs(state.pawns[perspective].c - state.pawns[opp].c);
+          if (dr + dc === 1 && state.turn === perspective) {
+            score += 1.1;
+          }
+        }
+
+        // Convert to score relative to side-to-move if using negamax
+        return score;
+      }
+
+      // Generate and order promising legal moves for alpha-beta
+      function generateOrderedMoves(state, profile, wallCap, isRoot) {
+        const player = state.turn;
+        const opp = 1 - player;
+        const oppPath = getShortestPathData(state, opp);
+        const myDist0 = shortestDistance(state, player);
+        const oppDist0 = oppPath.dist;
+
+        const moveEntries = [];
+
+        // 1. All legal pawn moves
+        const pawnMoves = getLegalPawnMoves(state, player);
+        for (let i = 0; i < pawnMoves.length; i++) {
+          const m = pawnMoves[i];
+          const action = { type: "move", r: m.r, c: m.c };
+          if (m.r === goalRowOf(player)) {
+            // Immediate win — always top priority!
+            return [{ action, priority: 999999 }];
+          }
+          const undo = makeMoveInPlace(state, action);
+          const newMyDist = shortestDistance(state, player);
+          undoMoveInPlace(state, undo);
+          const progress = myDist0 - newMyDist;
+          const centerTie = -Math.abs(m.c - 4) * 0.05;
+          moveEntries.push({
+            action,
+            priority: progress * 12 + centerTie + 2.0 + (isRoot ? (Math.random() - 0.5) * 0.14 : 0)
+          });
+        }
+
+        // 2. Smart candidate wall generation (skip if out of walls or winning cleanly by race)
+        const myWalls = state.wallsLeft[player];
+        const oppWalls = state.wallsLeft[opp];
+        const clearWinningRace = oppWalls === 0 && myDist0 <= oppDist0 - (state.turn === player ? 0 : 1);
+
+        if (myWalls > 0 && wallCap > 0 && !clearWinningRace) {
+          const seen = new Set();
+          const wallCandidates = [];
+          const tryAddWall = (orientation, r, c) => {
+            if (r < 0 || r >= WALL_GRID || c < 0 || c >= WALL_GRID) return;
+            const key = (orientation === "H" ? 0 : 64) + r * WALL_GRID + c;
+            if (seen.has(key)) return;
+            if (!checkWallGeometry(state, orientation, r, c).ok) return;
+            seen.add(key);
+            wallCandidates.push({ type: "wall", orientation, r, c });
+          };
+
+          // Walls cutting opponent's shortest path (highest leverage!)
+          const edges = oppPath.edges;
+          for (let i = 0; i < edges.length; i++) {
+            const [r1, c1, r2, c2] = edges[i];
+            if (r1 !== r2) {
+              const r = Math.min(r1, r2);
+              tryAddWall("H", r, c1);
+              tryAddWall("H", r, c1 - 1);
+            } else {
+              const c = Math.min(c1, c2);
+              tryAddWall("V", r1, c);
+              tryAddWall("V", r1 - 1, c);
+            }
+          }
+
+          // Walls close to opponent pawn for corridor/trap extensions
+          const op = state.pawns[opp];
+          const rad = profile === "lisa" ? 2 : 1;
+          for (let dr = -rad; dr <= rad; dr++) {
+            for (let dc = -rad; dc <= rad; dc++) {
+              // At root on Lisa/Paul, check nearby defensive walls around our pawn if opp has walls
+              if (isRoot && oppWalls > 0 && Math.abs(dr) <= 1 && Math.abs(dc) <= 1) {
+                tryAddWall("H", state.pawns[player].r + dr, state.pawns[player].c + dc);
+              }
+              if (Math.abs(dr) + Math.abs(dc) <= rad + 1) {
+                tryAddWall("H", op.r + dr, op.c + dc);
+                tryAddWall("V", op.r + dr, op.c + dc);
+              }
+            }
+          }
+
+          // Score each legal wall by real net detour & anchor synergy
+          const scoredWalls = [];
+          const reserveVal = wallReserveValue(myWalls, oppWalls, myDist0, oppDist0);
+          // Opening discipline: avoid wasteful +1 walls when both pawns are still far away
+          const openingPhase = myDist0 >= 6 && oppDist0 >= 6;
+          const minNetGain = openingPhase && oppDist0 > 4 ? 1.0 : 0.0;
+
+          for (let i = 0; i < wallCandidates.length; i++) {
+            const w = wallCandidates[i];
+            const idx = w.r * WALL_GRID + w.c;
+            const arr = w.orientation === "H" ? state.hWalls : state.vWalls;
+            arr[idx] = 1;
+            const d0 = shortestDistance(state, 0);
+            const d1 = shortestDistance(state, 1);
+            arr[idx] = 0;
+
+            if (!isFinite(d0) || !isFinite(d1)) continue;
+            const newMy = player === 0 ? d0 : d1;
+            const newOpp = player === 0 ? d1 : d0;
+            const deltaOpp = newOpp - oppDist0;
+            const deltaMy = newMy - myDist0;
+            const netGain = deltaOpp - deltaMy;
+
+            if (netGain < minNetGain) continue;
+            const anchored = wallTouchesAnchor(state, w.orientation, w.r, w.c) ? 1 : 0;
+
+            // Keep strong detours, or anchored barrier-building walls, or emergency +1 race flippers
+            const isUseful =
+              netGain >= 2 ||
+              (netGain >= 1 && (anchored || oppDist0 <= 4 || (myDist0 > oppDist0 && !openingPhase))) ||
+              (isRoot && profile === "lisa" && anchored && deltaOpp >= 1 && deltaMy <= 0);
+
+            if (!isUseful) continue;
+
+            const wallPrio =
+              (netGain - reserveVal * 0.52) * 10 +
+              anchored * (profile === "lisa" ? 2.4 : 1.5) +
+              (deltaOpp >= 3 ? 4.0 : 0);
+
+            scoredWalls.push({ action: w, priority: wallPrio + (isRoot ? (Math.random() - 0.5) * 0.14 : 0) });
+          }
+
+          scoredWalls.sort((a, b) => b.priority - a.priority);
+          const cap = Math.min(wallCap, scoredWalls.length);
+          for (let i = 0; i < cap; i++) {
+            moveEntries.push(scoredWalls[i]);
+          }
+        }
+
+        moveEntries.sort((a, b) => b.priority - a.priority);
+        return moveEntries;
+      }
+
+      function actionKey(a) {
+        return a.type === "move"
+          ? `M${a.r}${a.c}`
+          : `W${a.orientation}${a.r}${a.c}`;
+      }
+
+      // Negamax Alpha-Beta with Transposition Table & Iterative Deepening
+      function runSearch(state, profile, timeBudgetMs, maxDepth, recentHashes) {
+        const startTime = Date.now();
+        const deadline = startTime + timeBudgetMs;
+        let nodes = 0;
+        let aborted = false;
+        const tt = new Map();
+        const rootPlayer = state.turn;
+
+        const wallCapByDepth = profile === "lisa"
+          ? { root: 14, inner: 7, leaf: 4 }
+          : { root: 10, inner: 5, leaf: 3 };
+
+        // Calibrated slight randomness (scores are ~10 pts per pawn move)
+        const varietyCfg = profile === "lisa"
+          ? { band: 3.2, temp: 1.4, openingBand: 4.0 }
+          : { band: 6.5, temp: 2.6, openingBand: 11.5 };
+        const isOpening = state.ply <= 3;
+        const activeBand = isOpening ? varietyCfg.openingBand : varietyCfg.band;
+
+        function pickFromRootScores(entries) {
+          if (!entries || entries.length === 0) return null;
+          entries.sort((a, b) => b.score - a.score);
+          const best = entries[0];
+          // Never randomize away from a forced win or forced-loss escape
+          if (best.score > 9000 || entries.length === 1) return best;
+
+          const nearBest = entries.filter((e) => best.score - e.score <= activeBand);
+          if (nearBest.length <= 1) return best;
+
+          const weights = nearBest.map((e) => Math.exp((e.score - best.score) / varietyCfg.temp));
+          const sum = weights.reduce((a, b) => a + b, 0);
+          let r = Math.random() * sum;
+          for (let i = 0; i < nearBest.length; i++) {
+            r -= weights[i];
+            if (r <= 0) return nearBest[i];
+          }
+          return nearBest[0];
+        }
+
+        function negamax(st, depth, alpha, beta, isRoot) {
+          nodes++;
+          if ((nodes & 63) === 0 && Date.now() >= deadline) {
+            aborted = true;
+            return 0;
+          }
+
+          if (st.winner !== null) {
+            return st.winner === st.turn ? 10000 - st.ply : -10000 + st.ply;
+          }
+          if (depth === 0) {
+            return evalForPlayer(st, st.turn, profile);
+          }
+
+          const key = stateHash(st);
+          const ttEntry = tt.get(key);
+          if (!isRoot && ttEntry && ttEntry.depth >= depth) {
+            if (ttEntry.flag === 0) return ttEntry.score;
+            if (ttEntry.flag === 1 && ttEntry.score > alpha) alpha = ttEntry.score;
+            else if (ttEntry.flag === 2 && ttEntry.score < beta) beta = ttEntry.score;
+            if (alpha >= beta) return ttEntry.score;
+          }
+
+          const wCap = isRoot
+            ? wallCapByDepth.root
+            : depth >= 2 ? wallCapByDepth.inner : wallCapByDepth.leaf;
+
+          const ordered = generateOrderedMoves(st, profile, wCap, isRoot);
+          if (ordered.length === 0) {
+            return evalForPlayer(st, st.turn, profile);
+          }
+
+          // Put TT best move first for maximal alpha-beta cutoff
+          if (ttEntry && ttEntry.bestKey) {
+            const bi = ordered.findIndex((e) => actionKey(e.action) === ttEntry.bestKey);
+            if (bi > 0) {
+              const tmp = ordered[0];
+              ordered[0] = ordered[bi];
+              ordered[bi] = tmp;
+            }
+          }
+
+          const origAlpha = alpha;
+          let bestScore = -Infinity;
+          let bestMoveKey = actionKey(ordered[0].action);
+          let bestMove = ordered[0].action;
+          const rootEntries = isRoot ? [] : null;
+
+          for (let i = 0; i < ordered.length; i++) {
+            const act = ordered[i].action;
+            const undo = makeMoveInPlace(st, act);
+            let score;
+
+            // At root, widen lower bound by activeBand so near-best siblings get exact scores
+            const childBeta = isRoot && isFinite(alpha) ? -(alpha - activeBand) : -alpha;
+
+            if (st.winner !== null) {
+              score = st.winner === undo.p ? 10000 - st.ply : -10000 + st.ply;
+            } else {
+              score = -negamax(st, depth - 1, -beta, childBeta, false);
+            }
+
+            // Anti-repetition penalty at root so AI never dances back and forth
+            if (isRoot && act.type === "move" && recentHashes) {
+              const h = stateHash(st);
+              const count = recentHashes.get(h) || 0;
+              if (count >= 1) score -= count * 18;
+            }
+
+            undoMoveInPlace(st, undo);
+
+            if (aborted) return 0;
+
+            if (isRoot) rootEntries.push({ action: act, score });
+
+            if (score > bestScore) {
+              bestScore = score;
+              bestMove = act;
+              bestMoveKey = actionKey(act);
+            }
+            if (score > alpha) alpha = score;
+            if (alpha >= beta) break;
+          }
+
+          const flag = bestScore <= origAlpha ? 2 : bestScore >= beta ? 1 : 0;
+          if (tt.size < 25000) {
+            tt.set(key, { depth, score: bestScore, flag, bestKey: bestMoveKey });
+          }
+
+          if (isRoot) {
+            const chosen = pickFromRootScores(rootEntries);
+            return { action: chosen ? chosen.action : bestMove, score: bestScore, chosenScore: chosen ? chosen.score : bestScore };
+          }
+          return bestScore;
+        }
+
+        // Fast guaranteed baseline (depth 1)
+        const work = cloneState(state);
+        let bestResult = null;
+        let completedDepth = 0;
+
+        for (let d = 1; d <= maxDepth; d++) {
+          aborted = false;
+          const res = negamax(work, d, -Infinity, Infinity, true);
+          if (!aborted && res && res.action) {
+            bestResult = res;
+            completedDepth = d;
+            // Forced mate/win found — stop early
+            if (res.score > 9000) break;
+          } else {
+            break;
+          }
+          if (Date.now() - startTime > timeBudgetMs * 0.55) break;
+        }
+
+        if (!bestResult) {
+          const fallback = generateOrderedMoves(state, profile, 4, true);
+          return {
+            action: fallback[0].action,
+            depth: 1,
+            nodes,
+            ms: Date.now() - startTime
+          };
+        }
+
+        // Ensure AI-Paul / AI-Lisa never returns a losing-wall blunder if pawn already wins
+        return {
+          action: bestResult.action,
+          depth: completedDepth,
+          score: bestResult.score,
+          nodes,
+          ms: Date.now() - startTime,
+          player: rootPlayer
+        };
+      }
+
+      // Main AI entry point supporting named personalities
+      function chooseAIMove(state, profile, options = {}) {
+        const player = state.turn;
+        const recentHashes = options.recentHashes || null;
+
+        // Instant winning move always taken
+        const legalPawns = getLegalPawnMoves(state, player);
+        for (let i = 0; i < legalPawns.length; i++) {
+          if (legalPawns[i].r === goalRowOf(player)) {
+            return { action: { type: "move", r: legalPawns[i].r, c: legalPawns[i].c }, depth: 1, nodes: 1, ms: 0 };
+          }
+        }
+
+        // AI-Sam: Casual & forgiving runner
+        if (profile === "sam") {
+          const t0 = Date.now();
+          const useWall = state.wallsLeft[player] > 0 && Math.random() < 0.28;
+          const candidates = generateOrderedMoves(state, "sam", useWall ? 4 : 0, true);
+          const pool = candidates.slice(0, Math.min(4, candidates.length));
+          const weights = pool.map((_, i) => (pool.length - i) * (pool.length - i));
+          const sum = weights.reduce((a, b) => a + b, 0);
+          let r = Math.random() * sum;
+          let chosen = pool[0].action;
+          for (let i = 0; i < pool.length; i++) {
+            r -= weights[i];
+            if (r <= 0) {
+              chosen = pool[i].action;
+              break;
+            }
+          }
+          return { action: chosen, depth: 1, nodes: candidates.length, ms: Date.now() - t0 };
+        }
+
+        // AI-Paul: Tactician (fast, strong alpha-beta depth 2–3)
+        if (profile === "paul") {
+          const budget = options.timeBudgetMs || 140;
+          return runSearch(state, "paul", budget, 3, recentHashes);
+        }
+
+        // AI-Lisa: Master (deeper iterative-deepening alpha-beta depth 3–4 + positional evaluation)
+        const budget = options.timeBudgetMs || 280;
+        return runSearch(state, "lisa", budget, 4, recentHashes);
+      }
+
+      /* ================================================================
+         3. SYNTHESIZED WEB AUDIO (Zero external audio assets)
+         ================================================================ */
+      let audioCtx = null;
+      let soundMuted = false;
+
+      function ensureAudio() {
+        if (soundMuted) return null;
+        if (!audioCtx && (window.AudioContext || window.webkitAudioContext)) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new Ctx();
+        }
+        if (audioCtx && audioCtx.state === "suspended") {
+          audioCtx.resume().catch(() => {});
+        }
+        return audioCtx;
+      }
+
+      function playTone(type) {
+        const ctx = ensureAudio();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+
+        if (type === "move") {
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(240, now);
+          osc.frequency.exponentialRampToValueAtTime(110, now + 0.08);
+          gain.gain.setValueAtTime(0.16, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+          osc.start(now);
+          osc.stop(now + 0.09);
+        } else if (type === "wall") {
+          osc.type = "square";
+          osc.frequency.setValueAtTime(170, now);
+          osc.frequency.exponentialRampToValueAtTime(75, now + 0.11);
+          gain.gain.setValueAtTime(0.11, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+          osc.start(now);
+          osc.stop(now + 0.12);
+        } else if (type === "invalid") {
+          osc.type = "sawtooth";
+          osc.frequency.setValueAtTime(140, now);
+          osc.frequency.linearRampToValueAtTime(105, now + 0.14);
+          gain.gain.setValueAtTime(0.08, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+          osc.start(now);
+          osc.stop(now + 0.15);
+        } else if (type === "win") {
+          const notes = [523.25, 659.25, 783.99, 1046.5];
+          notes.forEach((freq, i) => {
+            const o = ctx.createOscillator();
+            const g = ctx.createGain();
+            o.type = "triangle";
+            o.frequency.setValueAtTime(freq, now + i * 0.09);
+            g.gain.setValueAtTime(0.14, now + i * 0.09);
+            g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.09 + 0.35);
+            o.connect(g);
+            g.connect(ctx.destination);
+            o.start(now + i * 0.09);
+            o.stop(now + i * 0.09 + 0.36);
+          });
+        }
+      }
+
+      /* ================================================================
+         4. UI STATE, DOM REFERENCES & RENDERING
+         ================================================================ */
+      const dom = {
+        boardInner: document.getElementById("boardInner"),
+        tilesLayer: document.getElementById("tilesLayer"),
+        wallsLayer: document.getElementById("wallsLayer"),
+        pawnsLayer: document.getElementById("pawnsLayer"),
+        hitLayer: document.getElementById("hitLayer"),
+        cardP1: document.getElementById("cardP1"),
+        cardP2: document.getElementById("cardP2"),
+        nameP1: document.getElementById("nameP1"),
+        nameP2: document.getElementById("nameP2"),
+        noteP1: document.getElementById("noteP1"),
+        noteP2: document.getElementById("noteP2"),
+        wallsP1: document.getElementById("wallsP1"),
+        wallsP2: document.getElementById("wallsP2"),
+        distP1: document.getElementById("distP1"),
+        distP2: document.getElementById("distP2"),
+        typeP1: document.getElementById("typeP1"),
+        typeP2: document.getElementById("typeP2"),
+        thinkingSpinner: document.getElementById("thinkingSpinner"),
+        statusText: document.getElementById("statusText"),
+        aiTelemetry: document.getElementById("aiTelemetry"),
+        turnCounter: document.getElementById("turnCounter"),
+        modeMove: document.getElementById("modeMove"),
+        modeWallH: document.getElementById("modeWallH"),
+        modeWallV: document.getElementById("modeWallV"),
+        confirmBar: document.getElementById("confirmBar"),
+        confirmMsg: document.getElementById("confirmMsg"),
+        confirmWallBtn: document.getElementById("confirmWallBtn"),
+        cancelWallBtn: document.getElementById("cancelWallBtn"),
+        undoBtn: document.getElementById("undoBtn"),
+        restartBtn: document.getElementById("restartBtn"),
+        pauseAiBtn: document.getElementById("pauseAiBtn"),
+        muteBtn: document.getElementById("muteBtn"),
+        rulesBtn: document.getElementById("rulesBtn"),
+        rulesOverlay: document.getElementById("rulesOverlay"),
+        closeRulesBtn: document.getElementById("closeRulesBtn"),
+        winOverlay: document.getElementById("winOverlay"),
+        winBadge: document.getElementById("winBadge"),
+        winTitle: document.getElementById("winTitle"),
+        winSubtitle: document.getElementById("winSubtitle"),
+        statTurns: document.getElementById("statTurns"),
+        statW1: document.getElementById("statW1"),
+        statW2: document.getElementById("statW2"),
+        reviewBoardBtn: document.getElementById("reviewBoardBtn"),
+        playAgainBtn: document.getElementById("playAgainBtn")
+      };
+
+      let gameState = createInitialState();
+      let history = [];
+      let recentHashes = new Map();
+      let actionMode = "move";
+      let previewWall = null;
+      let lockedPreview = false;
+      let playerControllers = ["human", "paul"];
+      let aiTimer = null;
+      let aiPaused = false;
+      let aiThinking = false;
+      let lastTelemetry = "";
+
+      const tileButtons = [];
+      const pawnEls = [];
+
+      function playerLabel(idx) {
+        const ctrl = playerControllers[idx];
+        return ctrl === "human" ? `Player ${idx + 1}` : BOT_PROFILES[ctrl].label;
+      }
+
+      function recordHash(st) {
+        const h = stateHash(st);
+        recentHashes.set(h, (recentHashes.get(h) || 0) + 1);
+      }
+
+      function rebuildHashes() {
+        recentHashes = new Map();
+        for (let i = 0; i < history.length; i++) recordHash(history[i]);
+        recordHash(gameState);
+      }
+
+      function buildBoardDOM() {
+        dom.tilesLayer.innerHTML = "";
+        dom.pawnsLayer.innerHTML = "";
+        dom.hitLayer.innerHTML = "";
+        tileButtons.length = 0;
+
+        for (let r = 0; r < SIZE; r++) {
+          for (let c = 0; c < SIZE; c++) {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "tile";
+            if (r === 0) btn.classList.add("goal-p1");
+            if (r === 8) btn.classList.add("goal-p2");
+            btn.style.left = `${c * STEP_PCT}%`;
+            btn.style.top = `${r * STEP_PCT}%`;
+            btn.style.width = `${TILE_PCT}%`;
+            btn.style.height = `${TILE_PCT}%`;
+            btn.setAttribute("aria-label", `Square row ${r + 1} column ${c + 1}`);
+            btn.addEventListener("click", () => onTileClick(r, c));
+            dom.tilesLayer.appendChild(btn);
+            tileButtons.push(btn);
+          }
+        }
+
+        for (let p = 0; p < 2; p++) {
+          const el = document.createElement("div");
+          el.className = `pawn p${p + 1}`;
+          el.textContent = String(p + 1);
+          el.style.width = `${TILE_PCT * 0.72}%`;
+          el.style.height = `${TILE_PCT * 0.72}%`;
+          dom.pawnsLayer.appendChild(el);
+          pawnEls.push(el);
+        }
+
+        for (let r = 0; r < WALL_GRID; r++) {
+          for (let c = 0; c < WALL_GRID; c++) {
+            const spot = document.createElement("button");
+            spot.type = "button";
+            spot.className = "wall-hotspot";
+            const cx = c * STEP_PCT + TILE_PCT + GROOVE_PCT / 2;
+            const cy = r * STEP_PCT + TILE_PCT + GROOVE_PCT / 2;
+            spot.style.left = `${cx}%`;
+            spot.style.top = `${cy}%`;
+            spot.style.width = `${STEP_PCT * 0.92}%`;
+            spot.style.height = `${STEP_PCT * 0.92}%`;
+            spot.setAttribute("aria-label", `Wall groove row ${r + 1} column ${c + 1}`);
+
+            spot.addEventListener("pointerenter", (e) => {
+              if (e.pointerType === "mouse" && !lockedPreview) {
+                updatePreview(r, c, false);
+              }
+            });
+            spot.addEventListener("click", (e) => onWallSpotClick(r, c, e));
+            dom.hitLayer.appendChild(spot);
+          }
+        }
+
+        dom.hitLayer.addEventListener("pointerleave", (e) => {
+          if (e.pointerType === "mouse" && !lockedPreview) {
+            previewWall = null;
+            renderWalls();
+          }
+        });
+      }
+
+      function setStatus(msg, isError = false) {
+        dom.statusText.textContent = msg;
+        dom.statusText.classList.toggle("error", isError);
+      }
+
+      function isHumanTurn() {
+        return gameState.winner === null && playerControllers[gameState.turn] === "human";
+      }
+
+      function positionWallEl(el, orientation, r, c) {
+        if (orientation === "H") {
+          el.style.left = `${c * STEP_PCT}%`;
+          el.style.top = `${r * STEP_PCT + TILE_PCT}%`;
+          el.style.width = `${TILE_PCT * 2 + GROOVE_PCT}%`;
+          el.style.height = `${GROOVE_PCT}%`;
+        } else {
+          el.style.left = `${c * STEP_PCT + TILE_PCT}%`;
+          el.style.top = `${r * STEP_PCT}%`;
+          el.style.width = `${GROOVE_PCT}%`;
+          el.style.height = `${TILE_PCT * 2 + GROOVE_PCT}%`;
+          el.classList.add("vertical");
+        }
+      }
+
+      function renderWalls() {
+        dom.wallsLayer.innerHTML = "";
+        const last = gameState.lastAction;
+
+        for (let r = 0; r < WALL_GRID; r++) {
+          for (let c = 0; c < WALL_GRID; c++) {
+            const idx = r * WALL_GRID + c;
+            if (gameState.hWalls[idx]) {
+              const el = document.createElement("div");
+              el.className = "wall-piece";
+              if (last && last.type === "wall" && last.orientation === "H" && last.r === r && last.c === c) {
+                el.classList.add("last-wall");
+              }
+              positionWallEl(el, "H", r, c);
+              dom.wallsLayer.appendChild(el);
+            }
+            if (gameState.vWalls[idx]) {
+              const el = document.createElement("div");
+              el.className = "wall-piece";
+              if (last && last.type === "wall" && last.orientation === "V" && last.r === r && last.c === c) {
+                el.classList.add("last-wall");
+              }
+              positionWallEl(el, "V", r, c);
+              dom.wallsLayer.appendChild(el);
+            }
+          }
+        }
+
+        if (previewWall && actionMode !== "move" && isHumanTurn()) {
+          const el = document.createElement("div");
+          el.className = `wall-piece preview ${previewWall.ok ? "valid" : "invalid"}`;
+          positionWallEl(el, previewWall.orientation, previewWall.r, previewWall.c);
+          dom.wallsLayer.appendChild(el);
+        }
+      }
+
+      function render() {
+        const p = gameState.turn;
+        const humanTurn = isHumanTurn();
+        const wallsLeft = gameState.wallsLeft[p];
+
+        if (humanTurn && wallsLeft === 0 && actionMode !== "move") {
+          actionMode = "move";
+          previewWall = null;
+          lockedPreview = false;
+        }
+
+        dom.boardInner.classList.toggle("turn-p1", p === 0);
+        dom.boardInner.classList.toggle("turn-p2", p === 1);
+
+        dom.nameP1.textContent = playerLabel(0);
+        dom.nameP2.textContent = playerLabel(1);
+        dom.noteP1.textContent = BOT_PROFILES[playerControllers[0]].note;
+        dom.noteP2.textContent = BOT_PROFILES[playerControllers[1]].note;
+
+        dom.cardP1.classList.toggle("active", gameState.winner === null && p === 0);
+        dom.cardP2.classList.toggle("active", gameState.winner === null && p === 1);
+        dom.wallsP1.textContent = String(gameState.wallsLeft[0]);
+        dom.wallsP2.textContent = String(gameState.wallsLeft[1]);
+        dom.distP1.textContent = String(shortestDistance(gameState, 0));
+        dom.distP2.textContent = String(shortestDistance(gameState, 1));
+
+        for (let i = 0; i < 2; i++) {
+          const pos = gameState.pawns[i];
+          pawnEls[i].style.left = `${pos.c * STEP_PCT + TILE_PCT / 2}%`;
+          pawnEls[i].style.top = `${pos.r * STEP_PCT + TILE_PCT / 2}%`;
+          pawnEls[i].classList.toggle("active-pawn", gameState.winner === null && i === p);
+        }
+
+        const legalSet = new Set();
+        if (humanTurn && actionMode === "move") {
+          const moves = getLegalPawnMoves(gameState, p);
+          for (let i = 0; i < moves.length; i++) {
+            legalSet.add(moves[i].r * SIZE + moves[i].c);
+          }
+        }
+        const lastFrom =
+          gameState.lastAction && gameState.lastAction.type === "move"
+            ? gameState.lastAction.from.r * SIZE + gameState.lastAction.from.c
+            : -1;
+
+        for (let i = 0; i < tileButtons.length; i++) {
+          tileButtons[i].classList.toggle("legal-move", legalSet.has(i));
+          tileButtons[i].classList.toggle("last-from", i === lastFrom);
+        }
+
+        dom.hitLayer.classList.toggle("active", humanTurn && actionMode !== "move");
+        renderWalls();
+
+        dom.modeMove.classList.toggle("selected", actionMode === "move");
+        dom.modeWallH.classList.toggle("selected", actionMode === "H");
+        dom.modeWallV.classList.toggle("selected", actionMode === "V");
+        dom.modeMove.disabled = !humanTurn;
+        dom.modeWallH.disabled = !humanTurn || wallsLeft === 0;
+        dom.modeWallV.disabled = !humanTurn || wallsLeft === 0;
+
+        if (lockedPreview && previewWall && humanTurn && actionMode !== "move") {
+          dom.confirmBar.classList.add("visible");
+          dom.confirmMsg.textContent = previewWall.ok
+            ? `Place ${previewWall.orientation === "H" ? "horizontal" : "vertical"} wall?`
+            : previewWall.reason;
+          dom.confirmWallBtn.disabled = !previewWall.ok;
+        } else {
+          dom.confirmBar.classList.remove("visible");
+        }
+
+        dom.undoBtn.disabled = history.length === 0;
+        const bothAI = playerControllers[0] !== "human" && playerControllers[1] !== "human";
+        dom.pauseAiBtn.style.display = bothAI && gameState.winner === null ? "inline-flex" : "none";
+        dom.pauseAiBtn.textContent = aiPaused ? "Resume AI" : "Pause AI";
+
+        dom.thinkingSpinner.classList.toggle("visible", aiThinking && !aiPaused && gameState.winner === null);
+        dom.aiTelemetry.textContent = lastTelemetry;
+        dom.turnCounter.textContent = `Turn ${Math.floor(gameState.ply / 2) + 1} · M/H/V keys`;
+
+        if (gameState.winner !== null) {
+          setStatus(`${playerLabel(gameState.winner)} wins!`);
+        } else if (!humanTurn) {
+          setStatus(aiPaused ? `${playerLabel(p)} paused.` : `${playerLabel(p)} is thinking…`);
+        } else if (previewWall && !previewWall.ok) {
+          setStatus(previewWall.reason, true);
+        } else if (actionMode === "move") {
+          setStatus(`${playerLabel(p)}'s turn — choose a highlighted square.`);
+        } else {
+          setStatus(`${playerLabel(p)} — place a ${actionMode === "H" ? "horizontal" : "vertical"} wall.`);
+        }
+      }
+
+      /* ================================================================
+         5. INTERACTION HANDLERS
+         ================================================================ */
+      function commitAction(action, meta = "") {
+        history.push(cloneState(gameState));
+        gameState = applyMove(gameState, action);
+        recordHash(gameState);
+        previewWall = null;
+        lockedPreview = false;
+        aiThinking = false;
+        if (meta) lastTelemetry = meta;
+
+        if (gameState.winner !== null) {
+          playTone("win");
+          render();
+          showWinOverlay();
+          return;
+        }
+
+        playTone(action.type === "wall" ? "wall" : "move");
+        if (action.type === "wall" && playerControllers[gameState.turn] === "human") {
+          actionMode = "move";
+        }
+        render();
+        scheduleAI();
+      }
+
+      function onTileClick(r, c) {
+        if (!isHumanTurn() || actionMode !== "move") return;
+        const legal = getLegalPawnMoves(gameState, gameState.turn);
+        if (!legal.some((m) => m.r === r && m.c === c)) return;
+        lastTelemetry = "";
+        commitAction({ type: "move", r, c });
+      }
+
+      function updatePreview(r, c, lock) {
+        if (!isHumanTurn() || actionMode === "move") return;
+        const check = validateWall(gameState, gameState.turn, actionMode, r, c);
+        previewWall = { orientation: actionMode, r, c, ok: check.ok, reason: check.reason };
+        if (lock) lockedPreview = true;
+        render();
+      }
+
+      function onWallSpotClick(r, c, event) {
+        if (!isHumanTurn() || actionMode === "move") return;
+        const isTouchLike = event.pointerType === "touch" || window.matchMedia("(pointer: coarse)").matches;
+
+        if (
+          isTouchLike &&
+          lockedPreview &&
+          previewWall &&
+          previewWall.orientation === actionMode &&
+          previewWall.r === r &&
+          previewWall.c === c
+        ) {
+          if (previewWall.ok) {
+            lastTelemetry = "";
+            commitAction({ type: "wall", orientation: actionMode, r, c });
+          } else {
+            playTone("invalid");
+            setStatus(previewWall.reason, true);
+          }
+          return;
+        }
+
+        if (isTouchLike) {
+          updatePreview(r, c, true);
+          if (!previewWall.ok) playTone("invalid");
+          return;
+        }
+
+        const check = validateWall(gameState, gameState.turn, actionMode, r, c);
+        if (check.ok) {
+          lastTelemetry = "";
+          commitAction({ type: "wall", orientation: actionMode, r, c });
+        } else {
+          playTone("invalid");
+          previewWall = { orientation: actionMode, r, c, ok: false, reason: check.reason };
+          render();
+        }
+      }
+
+      function setMode(mode) {
+        if (!isHumanTurn()) return;
+        if (mode !== "move" && gameState.wallsLeft[gameState.turn] <= 0) return;
+        actionMode = mode;
+        previewWall = null;
+        lockedPreview = false;
+        render();
+      }
+
+      function clearAITimer() {
+        if (aiTimer !== null) {
+          clearTimeout(aiTimer);
+          aiTimer = null;
+        }
+        aiThinking = false;
+      }
+
+      function scheduleAI() {
+        clearAITimer();
+        if (gameState.winner !== null) return;
+        const ctrl = playerControllers[gameState.turn];
+        if (ctrl === "human" || aiPaused) return;
+
+        aiThinking = true;
+        render();
+
+        const bothAI = playerControllers[0] !== "human" && playerControllers[1] !== "human";
+        const delay = bothAI ? 260 : 120;
+
+        // Yield to browser paint first so mobile UI shows "thinking…" smoothly
+        aiTimer = setTimeout(() => {
+          aiTimer = null;
+          if (gameState.winner !== null || playerControllers[gameState.turn] === "human" || aiPaused) {
+            aiThinking = false;
+            render();
+            return;
+          }
+          const result = chooseAIMove(gameState, ctrl, { recentHashes });
+          if (result && result.action) {
+            const label = BOT_PROFILES[ctrl].label;
+            const meta = `${label} · d${result.depth} · ${result.ms}ms`;
+            commitAction(result.action, meta);
+          } else {
+            aiThinking = false;
+            render();
+          }
+        }, delay);
+      }
+
+      function showWinOverlay() {
+        const w = gameState.winner;
+        dom.winBadge.className = `win-badge p${w + 1}`;
+        dom.winBadge.textContent = String(w + 1);
+        dom.winTitle.textContent = `${playerLabel(w)} Wins!`;
+        dom.winSubtitle.textContent = `Reached row ${w === 0 ? 1 : 9} first.`;
+        dom.statTurns.textContent = String(Math.ceil(gameState.ply / 2));
+        dom.statW1.textContent = String(gameState.wallsLeft[0]);
+        dom.statW2.textContent = String(gameState.wallsLeft[1]);
+        dom.winOverlay.classList.add("visible");
+      }
+
+      function hideWinOverlay() {
+        dom.winOverlay.classList.remove("visible");
+      }
+
+      function restartGame() {
+        clearAITimer();
+        gameState = createInitialState();
+        history = [];
+        rebuildHashes();
+        actionMode = "move";
+        previewWall = null;
+        lockedPreview = false;
+        aiPaused = false;
+        lastTelemetry = "";
+        hideWinOverlay();
+        render();
+        scheduleAI();
+      }
+
+      function undoMove() {
+        if (history.length === 0) return;
+        clearAITimer();
+        hideWinOverlay();
+
+        const humanCount =
+          (playerControllers[0] === "human" ? 1 : 0) +
+          (playerControllers[1] === "human" ? 1 : 0);
+
+        if (humanCount === 1 && history.length >= 2 && playerControllers[gameState.turn] === "human") {
+          history.pop();
+          gameState = history.pop();
+        } else {
+          gameState = history.pop();
+        }
+
+        rebuildHashes();
+        previewWall = null;
+        lockedPreview = false;
+        actionMode = "move";
+        lastTelemetry = "";
+        if (playerControllers[gameState.turn] !== "human") {
+          aiPaused = true;
+        }
+        render();
+      }
+
+      // Bind UI controls
+      dom.modeMove.addEventListener("click", () => setMode("move"));
+      dom.modeWallH.addEventListener("click", () => setMode("H"));
+      dom.modeWallV.addEventListener("click", () => setMode("V"));
+
+      dom.confirmWallBtn.addEventListener("click", () => {
+        if (previewWall && previewWall.ok) {
+          lastTelemetry = "";
+          commitAction({ type: "wall", orientation: previewWall.orientation, r: previewWall.r, c: previewWall.c });
+        }
+      });
+
+      dom.cancelWallBtn.addEventListener("click", () => {
+        previewWall = null;
+        lockedPreview = false;
+        render();
+      });
+
+      dom.undoBtn.addEventListener("click", undoMove);
+      dom.restartBtn.addEventListener("click", restartGame);
+      dom.playAgainBtn.addEventListener("click", restartGame);
+      dom.reviewBoardBtn.addEventListener("click", hideWinOverlay);
+
+      dom.pauseAiBtn.addEventListener("click", () => {
+        aiPaused = !aiPaused;
+        if (!aiPaused) scheduleAI();
+        else clearAITimer();
+        render();
+      });
+
+      dom.typeP1.addEventListener("change", () => {
+        playerControllers[0] = dom.typeP1.value;
+        aiPaused = false;
+        previewWall = null;
+        lockedPreview = false;
+        render();
+        scheduleAI();
+      });
+
+      dom.typeP2.addEventListener("change", () => {
+        playerControllers[1] = dom.typeP2.value;
+        aiPaused = false;
+        previewWall = null;
+        lockedPreview = false;
+        render();
+        scheduleAI();
+      });
+
+      dom.muteBtn.addEventListener("click", () => {
+        soundMuted = !soundMuted;
+        dom.muteBtn.textContent = soundMuted ? "Muted" : "Sound On";
+      });
+
+      dom.rulesBtn.addEventListener("click", () => dom.rulesOverlay.classList.add("visible"));
+      dom.closeRulesBtn.addEventListener("click", () => dom.rulesOverlay.classList.remove("visible"));
+      dom.rulesOverlay.addEventListener("click", (e) => {
+        if (e.target === dom.rulesOverlay) dom.rulesOverlay.classList.remove("visible");
+      });
+      dom.winOverlay.addEventListener("click", (e) => {
+        if (e.target === dom.winOverlay) hideWinOverlay();
+      });
+
+      document.addEventListener("keydown", (e) => {
+        if (dom.rulesOverlay.classList.contains("visible") || dom.winOverlay.classList.contains("visible")) {
+          if (e.key === "Escape") {
+            dom.rulesOverlay.classList.remove("visible");
+            hideWinOverlay();
+          }
+          return;
+        }
+        const k = e.key.toLowerCase();
+        if (k === "m") setMode("move");
+        else if (k === "h") setMode("H");
+        else if (k === "v") setMode("V");
+        else if (k === "u" || ((e.ctrlKey || e.metaKey) && k === "z")) undoMove();
+        else if (k === "r") restartGame();
+      });
+
+      // Expose read-only engine handle for automated testing & benchmarking
+      window.__QUORIDOR_ENGINE__ = {
+        createInitialState,
+        cloneState,
+        stateHash,
+        isBlocked,
+        shortestDistance,
+        getLegalPawnMoves,
+        checkWallGeometry,
+        validateWall,
+        applyMove,
+        chooseAIMove
+      };
+
+      // Boot
+      buildBoardDOM();
+      rebuildHashes();
+      render();
+      scheduleAI();
+    })();
+  </script>
+</body>
+</html>

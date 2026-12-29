@@ -10,6 +10,7 @@ A mobile-responsive static web implementation of the classic 2-player strategy b
   - **AI-Sam (Casual):** Forgiving runner with occasional light wall play.
   - **AI-Paul (Tactician):** Iterative-deepening alpha-beta search (up to depth 3) with dynamic wall conservation, edge-anchored detours, and anti-repetition guard.
   - **AI-Lisa (Master):** Deeper iterative-deepening alpha-beta search (up to depth 4) with a transposition table, pawn mobility and edge-trap pressure evaluation, jump-threat awareness, and tactical counter-walls.
+- **Natural Replay Variety:** Score-band softmax selection and light tie-breaking jitter keep repeated matches distinct without blundering winning lines or immediate wins.
 - **AI vs. AI & Mobile-First UI:** Pit any pair of AIs against each other with Pause/Resume, live thinking indicator, depth/timing telemetry, responsive board scaling, touch-friendly wall preview/confirmation, Undo, Restart, Rules & AIs modal, and synthesized sound effects with Mute toggle.
 
 ## Controls
